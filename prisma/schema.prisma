@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("SALES") // ADMIN | SALES | PURCHASE | MANUFACTURING | INVENTORY | OWNER
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Customer {
+  id          String       @id @default(cuid())
+  name        String
+  email       String?
+  phone       String?
+  address     String?
+  salesOrders SalesOrder[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Vendor {
+  id             String          @id @default(cuid())
+  name           String
+  email          String?
+  phone          String?
+  address        String?
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Product {
+  id                  String   @id @default(cuid())
+  name                String
+  sku                 String   @unique
+  costPrice           Decimal  @default(0)
+  salePrice           Decimal  @default(0)
+  category            String   @default("General")
+  unit                String   @default("PCS")
+  procurementStrategy String   @default("MTS") // MTS | MTO
+  procurementType     String   @default("PURCHASE") // PURCHASE | MANUFACTURE
+  vendorId            String?
+  vendor              Vendor?  @relation(fields: [vendorId], references: [id])
+  onHandQty           Decimal  @default(0)
+  reservedQty         Decimal  @default(0)
+  // freeQty is computed: onHandQty - reservedQty — NOT stored
+
+  bom                 BoM?
+  bomComponents       BoMComponent[]     // where this product is used as a component
+  salesOrderLines     SalesOrderLine[]
+  purchaseOrderLines  PurchaseOrderLine[]
+  manufacturingOrders ManufacturingOrder[]
+  stockLedgerEntries  StockLedger[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BoM {
+  id         String         @id @default(cuid())
+  productId  String         @unique
+  product    Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  components BoMComponent[]
+  operations BoMOperation[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model BoMComponent {
+  id        String  @id @default(cuid())
+  bomId     String
+  bom       BoM     @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Decimal
+}
+
+model BoMOperation {
+  id        String @id @default(cuid())
+  bomId     String
+  bom       BoM    @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  name      String // e.g. Assembly, Painting, Packing
+  duration  Int    @default(0) // in minutes
+  sequence  Int    @default(0)
+}
+
+model SalesOrder {
+  id         String           @id @default(cuid())
+  orderNo    String           @unique
+  customerId String
+  customer   Customer         @relation(fields: [customerId], references: [id])
+  status     String           @default("DRAFT") // DRAFT | CONFIRMED | PARTIALLY_DELIVERED | DELIVERED | CANCELLED
+  totalAmount Decimal         @default(0)
+  lines      SalesOrderLine[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+}
+
+model SalesOrderLine {
+  id        String     @id @default(cuid())
+  orderId   String
+  order     SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product    @relation(fields: [productId], references: [id])
+  quantity  Decimal
+  unitPrice Decimal
+  total     Decimal
+}
+
+model PurchaseOrder {
+  id         String              @id @default(cuid())
+  orderNo    String              @unique
+  vendorId   String
+  vendor     Vendor              @relation(fields: [vendorId], references: [id])
+  status     String              @default("DRAFT") // DRAFT | CONFIRMED | PARTIALLY_RECEIVED | RECEIVED | CANCELLED
+  totalAmount Decimal            @default(0)
+  sourceRef  String?             // links back to triggering SalesOrder
+  lines      PurchaseOrderLine[]
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+}
+
+model PurchaseOrderLine {
+  id        String        @id @default(cuid())
+  orderId   String
+  order     PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product       @relation(fields: [productId], references: [id])
+  quantity  Decimal
+  unitPrice Decimal
+  total     Decimal
+}
+
+model ManufacturingOrder {
+  id         String      @id @default(cuid())
+  orderNo    String      @unique
+  productId  String
+  product    Product     @relation(fields: [productId], references: [id])
+  quantity   Decimal
+  bomId      String
+  status     String      @default("DRAFT") // DRAFT | CONFIRMED | IN_PROGRESS | QUALITY_CHECK | COMPLETED | CANCELLED
+  sourceRef  String?     // links back to triggering SalesOrder
+  workOrders WorkOrder[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model WorkOrder {
+  id     String             @id @default(cuid())
+  moId   String
+  mo     ManufacturingOrder @relation(fields: [moId], references: [id], onDelete: Cascade)
+  name   String             // Assembly | Painting | Packing
+  status String             @default("PENDING") // PENDING | IN_PROGRESS | COMPLETED
+  sequence Int              @default(0)
+}
+
+model StockLedger {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  quantity     Decimal  // signed: + incoming, - outgoing
+  movementType String   // SALE | PURCHASE | MFG_CONSUME | MFG_PRODUCE | RESERVE | UNRESERVE | ADJUSTMENT
+  reference    String   // e.g. "SO-001", "MO-014"
+  description  String?
+  timestamp    DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String   // CREATE | UPDATE | DELETE | STATUS_CHANGE
+  entity    String   // Product | SalesOrder | PurchaseOrder | ManufacturingOrder etc.
+  entityId  String
+  details   String?  // JSON string of changes
+  timestamp DateTime @default(now())
+}
