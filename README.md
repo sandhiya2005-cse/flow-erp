@@ -4,7 +4,11 @@ FlowERP is a comprehensive, modern Enterprise Resource Planning (ERP) web applic
 
 Built with a stunning, highly responsive "glassmorphism" aesthetic, FlowERP flawlessly connects Sales, Procurement, Manufacturing, Inventory, and Executive Management into a single, unified ecosystem.
 
-![FlowERP Dashboard Placeholder](https://via.placeholder.com/1000x500.png?text=FlowERP+Dashboard)
+[![FlowERP Dashboard Preview](docs/flow-erp-preview.png)](docs/flow-erp-demo.webm)
+
+## 🎥 Demo Video
+
+- **[Watch Live Walkthrough Video (`docs/flow-erp-demo.webm`)](docs/flow-erp-demo.webm)** — 1m 55s end-to-end walkthrough of FlowERP (Sign-in, Executive Dashboard, Analytics, Reports, Products, Sales Orders, Purchase Orders, Procurement Queue, Manufacturing, Inventory, Stock Ledger, Audit Logs, and User Management).
 
 ---
 
@@ -64,8 +68,8 @@ To run FlowERP locally, follow these steps:
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/sanjxi/Flow-ERP.git
-cd Flow-ERP
+git clone https://github.com/sandhiya2005-cse/flow-erp.git
+cd flow-erp
 ```
 
 ### 2. Install dependencies
